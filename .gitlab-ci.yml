@@ -1,0 +1,40 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+stages:
+  - build
+  - test
+  - package
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+  IMAGE_NAME: "room-booking-api"
+
+build:
+  stage: build
+  tags:
+    - local
+  script:
+    - dotnet restore RoomBooking.slnx
+    - dotnet build RoomBooking.slnx -c Release --no-restore
+
+unit-tests:
+  stage: test
+  tags:
+    - local
+  script:
+    - dotnet test tests/RoomBooking.Tests -c Release --filter "FullyQualifiedName~RulesTests|FullyQualifiedName~Email"
+
+docker-build:
+  stage: package
+  tags:
+    - local
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - docker build -t "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}" .
+    - docker tag "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}" "${IMAGE_NAME}:latest"
+    - docker images "${IMAGE_NAME}"
